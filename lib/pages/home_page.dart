@@ -188,7 +188,13 @@ class _HomePageState extends State<HomePage> {
               title: const Text('إدارة الأماكن', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacesPage()));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacesPage())).then((_) {
+                  if (context.mounted) {
+                    context.read<PlacesCubit>().loadPlaces();
+                    context.read<ShiftCubit>().loadShifts();
+                    context.read<WorkLogCubit>().loadLogs();
+                  }
+                });
               },
             ),
             ListTile(
@@ -196,7 +202,12 @@ class _HomePageState extends State<HomePage> {
               title: const Text('إدارة الشفتات', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ShiftSettingsPage()));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const ShiftSettingsPage())).then((_) {
+                  if (context.mounted) {
+                    context.read<ShiftCubit>().loadShifts();
+                    context.read<WorkLogCubit>().loadLogs();
+                  }
+                });
               },
             ),
             ListTile(
@@ -275,7 +286,23 @@ class _HomePageState extends State<HomePage> {
             // Find expected shifts for today
             final expectedShifts = shiftState.shifts.where((s) => s.scheduledDays.contains(todayWeekday)).toList();
 
-            if (expectedShifts.isEmpty) {
+            // Find missed shifts from earlier this month (up to yesterday)
+            final List<MapEntry<DateTime, ShiftSettings>> missedShifts = [];
+            for (int day = 1; day < now.day; day++) {
+              final pastDate = DateTime(now.year, now.month, day);
+              for (final shift in shiftState.shifts) {
+                if (shift.scheduledDays.contains(pastDate.weekday)) {
+                  final logged = logState.logs.any(
+                    (log) => log.shiftSettingsId == shift.uuid && _isSameDay(log.date, pastDate),
+                  );
+                  if (!logged) {
+                    missedShifts.add(MapEntry(pastDate, shift));
+                  }
+                }
+              }
+            }
+
+            if (expectedShifts.isEmpty && missedShifts.isEmpty) {
               return _buildCardWrapper(
                 child: const Padding(
                   padding: EdgeInsets.all(16.0),
@@ -287,14 +314,57 @@ class _HomePageState extends State<HomePage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("شفتات اليوم المتوقعة", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
-                ...expectedShifts.map((shift) {
-                  // Check if this shift has been logged today
-                  final isLogged = logState.logs.any((log) => log.shiftSettingsId == shift.uuid && _isSameDay(log.date, now));
-
-                  return _buildExpectedShiftCard(shift, isLogged);
-                }),
+                if (expectedShifts.isNotEmpty) ...[
+                  const Text("شفتات اليوم المتوقعة", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
+                  ...expectedShifts.map((shift) {
+                    final isLogged = logState.logs.any((log) => log.shiftSettingsId == shift.uuid && _isSameDay(log.date, now));
+                    return _buildExpectedShiftCard(shift, isLogged);
+                  }),
+                ],
+                if (missedShifts.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    "شفتات فائتة غير مسجلة (${missedShifts.length})",
+                    style: const TextStyle(color: Colors.orangeAccent, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ...missedShifts.map((entry) {
+                    final pastDate = entry.key;
+                    final shift = entry.value;
+                    return Card(
+                      color: const Color(0xFF1E293B),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: ListTile(
+                        leading: const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent),
+                        title: Text(shift.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        subtitle: Text(
+                          "${pastDate.year}/${pastDate.month}/${pastDate.day}",
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                        trailing: ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: Colors.orangeAccent, foregroundColor: Colors.black),
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AddEditWorkLogPage(
+                                  initialDate: pastDate,
+                                  initialStatus: WorkLogStatus.attended,
+                                ),
+                              ),
+                            );
+                            if (context.mounted) {
+                              context.read<WorkLogCubit>().loadLogs();
+                            }
+                          },
+                          child: const Text('تسجيل'),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
               ],
             );
           },
@@ -463,9 +533,12 @@ class _HomePageState extends State<HomePage> {
         print("[DEBUG HOMEPAGE] _buildFinancialOverview WorkLogState: ${state.logs.length} logs, isLoading: ${state.isLoading}");
         if (state.isLoading) return const Center(child: CircularProgressIndicator());
 
+        final now = DateTime.now();
         double totalEarnings = 0;
         for (final log in state.logs) {
-          totalEarnings += log.totalEarnings;
+          if (log.date.year == now.year && log.date.month == now.month) {
+            totalEarnings += log.totalEarnings;
+          }
         }
 
         return Container(
@@ -478,7 +551,7 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("المُحصّل الفعلي (حتى الآن)", style: TextStyle(color: Colors.white70, fontSize: 14)),
+              const Text("المُحصّل الفعلي (هذا الشهر)", style: TextStyle(color: Colors.white70, fontSize: 14)),
               const SizedBox(height: 4),
               Text("${totalEarnings.toStringAsFixed(2)} ج.م", style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
             ],

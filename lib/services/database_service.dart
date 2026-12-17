@@ -88,11 +88,10 @@ class DatabaseService {
       // Find shift to delete
       final shift = await _isar.shiftSettings.filter().uuidEqualTo(uuid).findFirst();
       if (shift != null) {
-        // Nullify all work logs referencing this shift
+        // Delete all work logs referencing this shift
         final logs = await _isar.advancedWorkLogs.filter().shiftSettingsIdEqualTo(uuid).findAll();
         for (final log in logs) {
-          log.shiftSettingsId = null;
-          await _isar.advancedWorkLogs.put(log);
+          await _isar.advancedWorkLogs.delete(log.id);
         }
         // Delete shift
         await _isar.shiftSettings.delete(shift.id);
@@ -109,11 +108,13 @@ class DatabaseService {
 
   Future<List<AdvancedWorkLog>> getWorkLogsInDateRange(DateTime start, DateTime end) async {
     await init();
+    final startOfDay = DateTime(start.year, start.month, start.day);
+    final endOfDay = DateTime(end.year, end.month, end.day, 23, 59, 59, 999);
     return _isar.advancedWorkLogs
         .filter()
-        .dateGreaterThan(start.subtract(const Duration(seconds: 1)))
+        .dateGreaterThan(startOfDay.subtract(const Duration(milliseconds: 1)))
         .and()
-        .dateLessThan(end.add(const Duration(seconds: 1)))
+        .dateLessThan(endOfDay.add(const Duration(milliseconds: 1)))
         .sortByDateDesc()
         .findAll();
   }

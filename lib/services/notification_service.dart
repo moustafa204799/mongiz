@@ -138,4 +138,23 @@ class NotificationService {
     }
     return scheduledDate;
   }
+
+  Future<void> notifyMissedDays(int missedCount) async {
+    if (!_initialized || missedCount <= 0) return;
+    await _notificationsPlugin.show(
+      1,
+      'أيام عمل غير مسجلة ⏰',
+      'لديك $missedCount شفتات مجدولة من أيام سابقة لم يتم تسجيلها بعد.',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'missed_days_channel',
+          'تنبيهات الأيام الفائتة',
+          channelDescription: 'تنبيه عند وجود شفتات مجدولة سابقة غير مسجلة',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+    );
+  }
 }

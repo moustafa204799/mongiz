@@ -13,8 +13,9 @@ class AddEditWorkLogPage extends StatefulWidget {
   final AdvancedWorkLog? workLog;
   final String? initialPlaceId;
   final WorkLogStatus? initialStatus;
+  final DateTime? initialDate;
 
-  const AddEditWorkLogPage({super.key, this.workLog, this.initialPlaceId, this.initialStatus});
+  const AddEditWorkLogPage({super.key, this.workLog, this.initialPlaceId, this.initialStatus, this.initialDate});
 
   @override
   State<AddEditWorkLogPage> createState() => _AddEditWorkLogPageState();
@@ -68,7 +69,7 @@ class _AddEditWorkLogPageState extends State<AddEditWorkLogPage> {
         }
       }
     } else {
-      _selectedDate = DateTime.now();
+      _selectedDate = widget.initialDate ?? DateTime.now();
       _selectedPlaceId = widget.initialPlaceId;
       
       final places = context.read<PlacesCubit>().state.places;
@@ -88,7 +89,7 @@ class _AddEditWorkLogPageState extends State<AddEditWorkLogPage> {
       _status = widget.initialStatus ?? WorkLogStatus.attended;
       _absenceReasonController.text = "";
 
-      _casesController.text = "0";
+      _casesController.text = "";
       _hoursController.text = "8.0";
       _notesController.text = "";
     }

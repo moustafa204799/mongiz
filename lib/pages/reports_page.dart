@@ -33,6 +33,8 @@ class _ReportsPageState extends State<ReportsPage> {
   bool _showCasesStats = true;
   bool _showNotes = true;
   bool _showTotalCases = true;
+  bool _showHeader = true;
+  bool _showFooter = true;
 
   @override
   void initState() {
@@ -288,6 +290,8 @@ class _ReportsPageState extends State<ReportsPage> {
           _buildCheckboxTile("إجمالي عدد الحالات", _showTotalCases, (v) => setState(() => _showTotalCases = v ?? true)),
           _buildCheckboxTile("عدد الحالات أثناء الزيارة مع التاريخ", _showCasesStats, (v) => setState(() => _showCasesStats = v ?? true)),
           _buildCheckboxTile("الملاحظات", _showNotes, (v) => setState(() => _showNotes = v ?? true)),
+          _buildCheckboxTile("عنوان التقرير واسم المكان", _showHeader, (v) => setState(() => _showHeader = v ?? true)),
+          _buildCheckboxTile("تذييل التطبيق (تم التوليد بواسطة مُنجِز)", _showFooter, (v) => setState(() => _showFooter = v ?? true)),
         ],
       ),
     );
@@ -424,6 +428,8 @@ class _ReportsPageState extends State<ReportsPage> {
         showNotes: _showNotes,
         showHolidayOverlap: false,
         showTotalCases: _showTotalCases,
+        showHeader: _showHeader,
+        showFooter: _showFooter,
       );
 
       final tempDir = await getTemporaryDirectory();
@@ -449,6 +455,8 @@ class _ReportsPageState extends State<ReportsPage> {
         showNotes: _showNotes,
         showHolidayOverlap: false,
         showTotalCases: _showTotalCases,
+        showHeader: _showHeader,
+        showFooter: _showFooter,
       );
       await Share.share(digest);
     } catch (e) {

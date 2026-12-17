@@ -436,19 +436,14 @@ class _PlaceDashboardPageState extends State<PlaceDashboardPage> {
                             message: isHoliday ? (holidayName ?? "عطلة رسمية") : "",
                             child: InkWell(
                               onTap: () {
-                                if (isHoliday && holidayName != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        "العطلة: $holidayName",
-                                        style: const TextStyle(fontFamily: 'Cairo'),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                      duration: const Duration(seconds: 2),
-                                      backgroundColor: const Color(0xFF1E293B),
-                                    ),
-                                  );
-                                }
+                                final dayLogs = monthLogs.where((l) => l.date.day == day).toList();
+                                _showDayDetailsDialog(
+                                  context,
+                                  date,
+                                  dayLogs,
+                                  placeShifts,
+                                  isHoliday ? holidayName : null,
+                                );
                               },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
@@ -710,7 +705,12 @@ class _PlaceDashboardPageState extends State<PlaceDashboardPage> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const ShiftSettingsPage()),
-                );
+                ).then((_) {
+                  if (context.mounted) {
+                    context.read<ShiftCubit>().loadShifts();
+                    context.read<WorkLogCubit>().loadLogs();
+                  }
+                });
               },
             ),
             _buildActionCard(
@@ -880,9 +880,138 @@ class _PlaceDashboardPageState extends State<PlaceDashboardPage> {
               ),
             ),
             const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+              tooltip: 'حذف السجل',
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: const Color(0xFF1E293B),
+                    title: const Text('حذف سجل اليوم', style: TextStyle(color: Colors.white, fontFamily: 'Cairo')),
+                    content: const Text(
+                      'هل أنت متأكد من حذف هذا السجل؟',
+                      style: TextStyle(color: Colors.white70, fontFamily: 'Cairo'),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('إلغاء'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('حذف', style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true && context.mounted) {
+                  await context.read<WorkLogCubit>().deleteWorkLog(log.uuid);
+                }
+              },
+            ),
             const Icon(Icons.chevron_left, color: Colors.white30, size: 20),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showDayDetailsDialog(
+    BuildContext context,
+    DateTime date,
+    List<AdvancedWorkLog> dayLogs,
+    List<ShiftSettings> placeShifts,
+    String? holidayName,
+  ) {
+    final dateTitle = _dayFormatter.format(date);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E293B),
+        title: Text(dateTitle, style: const TextStyle(color: Colors.white, fontFamily: 'Cairo', fontSize: 16)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (holidayName != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.amberAccent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text('عطلة رسمية: $holidayName', style: const TextStyle(color: Colors.amberAccent, fontFamily: 'Cairo', fontSize: 13)),
+                ),
+              ],
+              if (dayLogs.isEmpty)
+                const Text('لا توجد سجلات عمل في هذا اليوم.', style: TextStyle(color: Colors.white70, fontFamily: 'Cairo'))
+              else
+                ...dayLogs.map((log) {
+                  final shift = placeShifts.where((s) => s.uuid == log.shiftSettingsId).firstOrNull;
+                  final statusLabel = log.status == WorkLogStatus.absent
+                      ? 'غياب'
+                      : (log.status == WorkLogStatus.exceptional ? 'شفت استثنائي' : 'حضور');
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${shift?.title ?? 'شفت'} ($statusLabel)',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'الحالات: ${log.casesCount} | الساعات: ${log.hoursWorked.toStringAsFixed(1)} | الدخل: ${log.totalEarnings.toStringAsFixed(1)} ج.م',
+                          style: const TextStyle(color: Colors.white70, fontSize: 12, fontFamily: 'Cairo'),
+                        ),
+                        if (log.notes != null && log.notes!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('ملاحظات: ${log.notes}', style: const TextStyle(color: Colors.white54, fontSize: 12, fontFamily: 'Cairo')),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
+            icon: const Icon(Icons.add, color: Colors.white, size: 18),
+            label: const Text('إضافة شفت استثنائي', style: TextStyle(color: Colors.white, fontFamily: 'Cairo')),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddEditWorkLogPage(
+                    initialDate: date,
+                    initialStatus: WorkLogStatus.exceptional,
+                  ),
+                ),
+              );
+              if (context.mounted) {
+                context.read<WorkLogCubit>().loadLogs();
+              }
+            },
+          ),
+        ],
       ),
     );
   }

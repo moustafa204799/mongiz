@@ -56,7 +56,7 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'مُنجِز (Munjiz)',
+        title: 'Mongez-v2',
         navigatorKey: NotificationService.navigatorKey,
         debugShowCheckedModeBanner: false,
         

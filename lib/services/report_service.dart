@@ -49,6 +49,8 @@ class ReportService {
     required bool showNotes,
     required bool showHolidayOverlap,
     required bool showTotalCases,
+    bool showHeader = true,
+    bool showFooter = true,
   }) async {
     final pdf = pw.Document();
     final cairoFont = await _loadFont();
@@ -317,6 +319,8 @@ class ReportService {
     required bool showNotes,
     required bool showHolidayOverlap,
     required bool showTotalCases,
+    bool showHeader = true,
+    bool showFooter = true,
   }) async {
     // Fetch shift titles
     final shifts = await _dbService.getShifts();
@@ -325,9 +329,11 @@ class ReportService {
     };
 
     final buffer = StringBuffer();
-    buffer.writeln("*📊 تقرير مستحقات العمل وسجلات الإنتاجية (مُنجِز)*");
-    buffer.writeln("*مكان العمل:* $placeName");
-    buffer.writeln("ــــــــــــــــــــــــــــــــــــــــــــــــــــ");
+    if (showHeader) {
+      buffer.writeln("*📊 تقرير مستحقات العمل وسجلات الإنتاجية (مُنجِز)*");
+      buffer.writeln("*مكان العمل:* $placeName");
+      buffer.writeln("ــــــــــــــــــــــــــــــــــــــــــــــــــــ");
+    }
 
     // Totals
     double totalIncome = 0;
@@ -393,7 +399,9 @@ class ReportService {
       buffer.writeln();
     }
 
-    buffer.writeln("تم التوليد تلقائياً بواسطة تطبيق *مُنجِز* 📱");
+    if (showFooter) {
+      buffer.writeln("تم التوليد تلقائياً بواسطة تطبيق *مُنجِز* 📱");
+    }
     return buffer.toString();
   }
 
